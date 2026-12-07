@@ -233,5 +233,8 @@ Anyone who has never seen this tool should be able to open it and use it without
 A full first-time-user audit is on the to-do list in docs/UNKNOWNS.md.
 
 
+## New editor plan
+Read docs/NEW_EDITOR_DESIGN.md (background designer first, static things flattened into the background, widgets as small data objects, compass options) and docs/NEW_WIDGET_RECIPE.md before building it.
+
 ## Studio 2 (editor2.html, new, separate from the classic editor)
 A clean rewrite of the face editor in `js/studio2/` (classic scripts, namespace `HT37S`): `pa-codec.js` (picture format + checksum), `catalog.js` (what every watch widget is, in plain English, with tested/inferred/unknown status and sample values), `bin-model.js` (read a .bin, write moves in place), `renderer.js` (draws a face like the watch, incl. type 7 animations), `app.js` (page). It reuses only `face-builder.js`, `diagnostic-face.js` and `cyberpunk-face.js` (via `HT37_noMount`) to build our own faces. Not yet in Studio 2: pairing/flashing, adding widgets, sprite editing, vendor library (use `index.html`). Animation timing unit (`R.ANIM_UNIT_MS`) is a guess until measured on the watch.

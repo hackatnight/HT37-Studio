@@ -53,7 +53,7 @@
         return { kind: 'gauge', title: what + ' gauge', shows: '11 frames, 0–100% in 10% steps' };
       }
       case 6: return { kind: 'icon', title: hm.sub === 2 ? 'Weather icon' : 'Icon (sub ' + hm.sub + ')', shows: hm.sub === 2 ? '13 frames: unknown, then sunny to foggy' : 'Icon set' };
-      case 7: return { kind: 'other', title: 'Animation', shows: 'Frame sequence (preview not drawn yet)' };
+      case 7: return w.anim ? { kind: 'other', title: 'Animation (' + w.anim.frames.length + ' frames)', shows: 'Plays in the preview, one frame every ' + w.anim.ms + ' ms. Drag to move.' } : { kind: 'other', title: 'Animated background', shows: 'Full-screen frame sequence (Watch Screen tab)' };
       case 8: return { kind: 'other', title: 'App shortcut', shows: 'Touch area, built-in app ' + hm.sub };
       case 9: return { kind: 'other', title: 'Background switcher', shows: 'Changes the background on tap' };
       default: return { kind: 'other', title: 'Widget (type ' + hm.type + ', sub ' + hm.sub + ')', shows: '' };

@@ -169,7 +169,7 @@
     dt.items.add(new File([bytes], FN, { type: 'application/octet-stream' }));
     input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true }));
     let tries = 0;
-    const go = () => { const a = document.getElementById('btnDecompAutoAssemble'); if (window.decompiledBinData && window.decompiledBinData.fileName === FN && a) { a.click(); setTimeout(reveal, 250); } else if (++tries < 60) setTimeout(go, 50); else reveal(); };
+    const go = () => { const a = document.getElementById('btnDecompAutoAssemble'); if (window.decompiledBinData && window.decompiledBinData.fileName === FN && a) { a.click(); setTimeout(reveal, 250); if (FACES[kind].afterLoad) setTimeout(FACES[kind].afterLoad, 600); } else if (++tries < 60) setTimeout(go, 50); else reveal(); };
     go();
     if (typeof log === 'function') log(FACES[kind].label + ' built (' + bytes.length.toLocaleString() + ' B)' + (why ? ' - ' + why : ''), 'ok');
     return true;
@@ -187,7 +187,7 @@
       b.title = 'Loads the selected test face into the editor. Then use Flash to Watch.'; b.style.cssText = 'height:26px;font-size:11px';
       row.appendChild(sel); row.appendChild(b); tpl.parentElement.appendChild(row); b.addEventListener('click', () => load('button', sel.value));
     }
-    if (!window.decompiledBinData && !window.HT37_noAutoFace) load('default face'); else reveal();
+    if (!window.decompiledBinData && !window.HT37_noAutoFace) setTimeout(() => load('default face', FACES.cyber1 ? 'cyber1' : 'diag'), 0); else reveal(); // default = the Cyberpunk HUD demo face (registered by a later script, hence the timeout)
   }
   if (!window.HT37_noMount) mount(0); // editor2.html sets HT37_noMount: it has no Decompiler card to attach to
   // Other files add faces here (e.g. js/editor/forecast-face.js). Works before or after the Load dropdown exists.

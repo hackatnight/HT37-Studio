@@ -234,7 +234,7 @@
     for (let i = 0; i < dw.count; i++) {
       const o = B + dw.off + i * dw.size;
       if (o + dw.size > u.length) break;
-      widgets.push({ i, id: u[o], type: u[o + 1], flag: u[o + 2], sub: u[o + 3], x: U16(o + 4), y: U16(o + 6), px: U16(o + 8), py: U16(o + 0x0a), a: U16(o + 0x0c), b: U16(o + 0x0e) });
+      widgets.push({ i, id: u[o], type: u[o + 1], flag: u[o + 2], sub: u[o + 3], x: U16(o + 4), y: U16(o + 6), px: U16(o + 8), py: U16(o + 0x0a), a: U16(o + 0x0c), b: U16(o + 0x0e), n: u[o + 16] });
     }
 
     const fonts = [];
@@ -1009,10 +1009,13 @@
       if (guidesChk) guidesChk.checked = false;
 
       // 2. Find 360x360 background sprite and assign it
-      const bgSpr = M.sprites.find(s => s.dec && s.w >= 300 && s.h >= 300);
+      const animFull = M.widgets.find(w => w.type === 7 && w.n > 1 && (M.sprites.find(s => s.id === w.a) || {}).w >= 350); // full-screen animation: its first frame is the background
+      const bgSpr = (animFull && M.sprites.find(s => s.id === animFull.a && s.dec)) || M.sprites.find(s => s.dec && s.w >= 300 && s.h >= 300);
+      if (HT37.bgAnim) HT37.bgAnim.clear();
       if (bgSpr && bgSpr.canvas) {
         customBgImage = bgSpr.canvas; window.userUploadedCustomBg = false;
         bgTheme = 'image';
+        if (HT37.bgAnim) HT37.bgAnim.set(M, bgSpr.canvas); // play type 7 animations in the preview
         const delBtn = document.getElementById('btnDeleteBg');
         if (delBtn) delBtn.disabled = false;
       }
@@ -1085,7 +1088,7 @@
           if (hm.lastCalcX !== undefined && (Math.abs(w.x - hm.lastCalcX) > 1 || Math.abs(w.y - hm.lastCalcY) > 1)) {
             hm.anchorX += (w.x - hm.lastCalcX);
             hm.anchorY += (w.y - hm.lastCalcY);
-            if (hm.type === 1) { hm.lastCalcX = w.x; hm.lastCalcY = w.y; } // hands have no recompute branch below
+            if (hm.type === 1 || hm.type === 7) { hm.lastCalcX = w.x; hm.lastCalcY = w.y; } // hands and animations have no recompute branch below
           }
 
           // A. Type 5: Progress Bars (Steps Bar sub=1 @ #71..81, Battery Bars sub=0 @ #47..57 & #58..68)
@@ -1154,6 +1157,12 @@
               13: { str: curDate,  label: 'Date' }
             };
             let info = valMap[hm.sub] || { str: '80', label: `Sub_${hm.sub}` };
+            // Anything the table above does not cover (2/49 clock, 2/17 dates, 3/61 heading, sleep, hi/lo ...) comes from the computer via js/editor/local-data.js.
+            const hasAP = M.widgets.some(x => x.type === 4 && x.sub === 6), LDt = window.HT37 && HT37.localData;
+            if (LDt && (hm.type === 2 || !valMap[hm.sub])) {
+              const lt = LDt.text(hm.type, hm.sub, (window.HT37_watchIs12 === true || window.HT37_watchIs12 === false) ? window.HT37_watchIs12 : hasAP);
+              if (hm.type === 2 || !valMap[hm.sub]) info = { str: lt, label: (window.HT37S && HT37S.catalog ? HT37S.catalog.describe(hm.type, hm.sub).name : 'Sub_' + hm.sub) };
+            }
             // Type 2 sub 0 is the CLOCK ("HH:MM", its font has a ':' glyph); type 3 sub 0 is the step count (docs/BIN_FORMAT.md section 4).
             // Faces that have an AM/PM label (type 4 sub 6) show a 12-hour clock.
             const twelve = (window.HT37_watchIs12 === true || window.HT37_watchIs12 === false) ? window.HT37_watchIs12 : M.widgets.some(x => x.type === 4 && x.sub === 6), hh = twelve ? String((Number(curHour) % 12) || 12).padStart(2, '0') : curHour;
@@ -1195,6 +1204,20 @@
               color: '#00e5ff', accent: '#ffffff', text: `W_${hw.id}`,
               fwId: '0x' + hw.type.toString(16).padStart(2, '0'),
               spriteId: sp.id, spriteCanvas: sp.canvas,
+              hwMeta: { i: hw.i, id: hw.id, type: hw.type, sub: hw.sub, a: hw.a, b: hw.b, anchorX: hw.x, anchorY: hw.y, lastCalcX: cx, lastCalcY: cy }
+            });
+            added++;
+          }
+        } else if (hw.type === 7 && hw.n > 1) {
+          // small frame animation (e.g. the millisecond counter): a selectable, movable layer that plays its frames in the preview (full-screen ones are the animated background, handled by HT37.bgAnim)
+          const frames = []; for (let k = 0; k < hw.n; k++) { const f = M.sprites.find(x => x.id === hw.a + k && x.dec && x.canvas); if (f) frames.push(f.canvas); }
+          if (frames.length > 1 && !(frames[0].width >= 350 && frames[0].height >= 350)) {
+            const cx = hw.x + frames[0].width / 2, cy = hw.y + frames[0].height / 2, ms = Math.max(30, (hw.b >> 8) * ((HT37.bgAnim && HT37.bgAnim.unitMs) || 50));
+            widgets.push({
+              id: 'hw_anim_' + hw.i + '_' + Date.now() + '_' + added,
+              type: 'customText', name: `🎞️ Animation HW #${hw.id} (${frames.length} frames, ${ms} ms each)`,
+              x: cx, y: cy, scale: 1.0, opacity: 1.0, visible: true, locked: false, color: '#ff2bd6', accent: '#ffffff', text: `A_${hw.id}`,
+              fwId: '0x07', spriteId: hw.a, spriteCanvas: frames[0], anim: { frames, ms },
               hwMeta: { i: hw.i, id: hw.id, type: hw.type, sub: hw.sub, a: hw.a, b: hw.b, anchorX: hw.x, anchorY: hw.y, lastCalcX: cx, lastCalcY: cy }
             });
             added++;

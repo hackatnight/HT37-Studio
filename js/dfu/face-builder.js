@@ -11,7 +11,7 @@
  *   B+0xD20           sprite table: 12-byte entries {u16 id, u8 fmt=14, u8 flag (1 opaque, 2 alpha), u16 w, u16 h, u32 offset}
  *   then              font table: entries of 384 bytes {u32 count, count x (u16 char, u16 sprite id)} (directory "size" field holds 96 = 384/4)
  *   then              sprite pixel data (PA codec, each sprite padded to 4 bytes), then the ASCII footer "TBUI"
- * SPEC  { dialId?, widgets:[{type, sub, x, y, a, b, flag?, px?, py?, n?}] (n = frame count of a type 7 animation), sprites:[{w, h, alpha, rgba}], fonts:[[{ch, sprite}]], previewSprite }
+ * SPEC  { dialId?, widgets:[{type, sub, x, y, a, b, flag?, px?, py?, n?, raw?}] (raw = original 32 bytes, kept) (n = frame count of a type 7 animation), sprites:[{w, h, alpha, rgba} or {w, h, flag, pa}] (pa = encoded bytes, kept), fonts:[[{ch, sprite}]], previewSprite }
  *       Sprite ids are array indexes. Widget ids are array indexes (draw order = array order).
  * NOT VERIFIED ON HARDWARE until the file has been flashed; the parser round trip (parseTopstepBin + CRC) is checked in the tool.
  * API   HT37.faceBuilder = { build, HEADER_B64 }
@@ -36,7 +36,7 @@
     const fontTab = up(spriteTabEnd, 32), fontTabEnd = fontTab + F.length * FONT_STRIDE;
     const dataStart = up(fontTabEnd, 0x100) + 0x20;
 
-    const chunks = S.map((s) => pad4(window.encodePA(s.rgba, s.w, s.h, !!s.alpha, 2)));
+    const chunks = S.map((s) => pad4(s.pa || window.encodePA(s.rgba, s.w, s.h, !!s.alpha, 2))); // s.pa = already-encoded PA bytes (kept as they are)
     const offs = []; let cur = dataStart; chunks.forEach((c) => { offs.push(cur); cur += c.byteLength; });
     const total = B + cur + 4;
     const out = new Uint8Array(total), dv = new DataView(out.buffer);
@@ -52,11 +52,12 @@
 
     W.forEach((w, i) => {
       const o = B + WIDGET_TAB + i * WIDGET_SIZE;
+      if (w.raw) out.set(w.raw.subarray(0, WIDGET_SIZE), o); // raw = the original 32-byte entry, copied verbatim (every byte we do not know stays as it was)
       out[o] = i; out[o + 1] = w.type; out[o + 2] = w.flag == null ? 1 : w.flag; out[o + 3] = w.sub || 0;
       dv.setUint16(o + 4, w.x || 0, true); dv.setUint16(o + 6, w.y || 0, true);
       dv.setUint16(o + 8, w.px || 0, true); dv.setUint16(o + 10, w.py || 0, true);
       dv.setUint16(o + 12, w.a || 0, true); dv.setUint16(o + 14, w.b || 0, true);
-      if (w.n) out[o + 16] = w.n; // type 7 (frame animation): number of consecutive frame sprites starting at a; b = timing (high byte)
+      if (w.n || !w.raw) out[o + 16] = w.n || 0; // type 7 (frame animation): number of consecutive frame sprites starting at a; b = timing (high byte)
     });
     S.forEach((s, i) => {
       const o = B + SPRITE_TAB + i * SPRITE_SIZE;

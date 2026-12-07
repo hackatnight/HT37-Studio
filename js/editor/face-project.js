@@ -6,11 +6,10 @@
  *           is active this file answers instead of the vendor-face patcher.
  *
  * RULES
- *   - Adding a real watch widget when no face project is active starts one: it clears the layers of a built-in test face (HT37_*.bin) or when
- *     nothing is loaded. If a vendor face is loaded it only logs a hint; use "New blank face" (Add Widget Layer card) to start from scratch.
+ *   - Adding a real watch widget with NO face loaded starts a blank project. With a face loaded it is just a new layer on top of that face (move it like any
+ *     layer); on Flash / Export the face is exported as before and the new real widgets are appended to it (composeOnLoaded). "New blank face" still starts from scratch.
  *   - Layers of preview-only widget types (compass, steps ring, ...) are NOT written; the log says how many were skipped.
  *   - The base background is the selected theme or the uploaded image (baked into the face art). Real watch widgets ignore Scale/Opacity.
- *   - Not yet possible: adding a real widget to a loaded vendor face (needs vendor-face -> project conversion).
  * API  HT37.faceProject = { active, start, build, rebuild }
  */
 (function () {
@@ -35,7 +34,7 @@
     const layers = hwLayers(), skipped = widgets.filter((w) => w.visible !== false && !isHw(w)).length;
     layers.forEach((w) => {
       const d = HT37.widgets.get(w.type), sz = d.hw.sizeOf(w), ox = Math.round(w.x - sz.w / 2), oy = Math.round(w.y - sz.h / 2);
-      const comp = d.hw.build(w.opts, add, ox, oy), base = fonts.length;
+      const comp = d.hw.build(w.opts, add, ox, oy, { loaded: false }), base = fonts.length;
       comp.fonts.forEach((f) => fonts.push(f));
       comp.widgets.forEach((cw) => { if (cw.type === 2 || cw.type === 3) cw.a += base; widgetsOut.push(cw); });
       if (comp.drawStatic) statics.push(comp.drawStatic);
@@ -66,16 +65,49 @@
     const M = window.decompiledBinData;
     if (on && M && !M.project) on = false;                       // a face was loaded from a file: leave project mode
     if (on && hwLayers().length) { try { return rebuild(); } catch (e) { log('⚠️ Face build failed: ' + (e.message || e), 'err'); return null; } }
+    if (!on && M && !M.project && hwLayers().length) { // real widgets added on top of a loaded face
+      const u0 = typeof origRebuild === 'function' ? origRebuild.apply(this, arguments) : null;
+      if (u0) {
+        try {
+          const out = composeOnLoaded(u0, hwLayers());
+          M.u = out; M.fileSize = out.byteLength;
+          log('🧩 Added ' + hwLayers().length + ' real widget layer(s) to the face: ' + out.byteLength.toLocaleString() + ' B', 'ok');
+          return out;
+        } catch (e) { log('⚠️ Could not add the real widgets to this face: ' + (e.message || e) + ' (sending the face without them)', 'err'); return u0; }
+      }
+    }
     return typeof origRebuild === 'function' ? origRebuild.apply(this, arguments) : null;
   };
-  // adding a real widget starts a project when it is safe to
+  /** Real widgets on a LOADED face: take the loaded face as exported (moves, edits applied), keep every one of its widgets / pictures / fonts byte for byte,
+   *  and append the new real widgets (their pictures, fonts and widget entries) before the preview entry. Returns the new bytes, or null if it cannot. */
+  function composeOnLoaded(u0, layers) {
+    const P = window.parseTopstepBin(u0.buffer.slice(u0.byteOffset, u0.byteOffset + u0.byteLength), 'composed.bin');
+    const u = P.u, dv = new DataView(u.buffer, u.byteOffset), B = dv.getUint32(0x24, true);
+    const sprites = P.sprites.map((s) => {
+      if (s.error || !s.dec) throw new Error('picture #' + s.id + ' could not be read');
+      return { w: s.w, h: s.h, flag: s.flag, pa: u.slice(s.absOff, s.absOff + s.dec.len) };
+    });
+    const fonts = P.fonts.map((f) => f.pairs);
+    const rawOf = (w) => u.slice(B + dv.getUint32(B + 0x40, true) + w.i * 32, B + dv.getUint32(B + 0x40, true) + w.i * 32 + 32);
+    const widgetsOut = P.widgets.map((w) => ({ type: w.type, sub: w.sub, x: w.x, y: w.y, a: w.a, b: w.b, n: w.n, raw: rawOf(w) }));
+    const add = (sp) => { sprites.push(sp); return sprites.length - 1; };
+    const fresh = [];
+    layers.forEach((w) => {
+      const d = HT37.widgets.get(w.type), sz = d.hw.sizeOf(w), ox = Math.max(0, Math.round(w.x - sz.w / 2)), oy = Math.max(0, Math.round(w.y - sz.h / 2));
+      const comp = d.hw.build(w.opts, add, ox, oy, { loaded: true }), base = fonts.length;
+      comp.fonts.forEach((f) => fonts.push(f));
+      comp.widgets.forEach((cw) => { if (cw.type === 2 || cw.type === 3) cw.a += base; fresh.push(cw); });
+    });
+    const last = widgetsOut[widgetsOut.length - 1], keepLast = last && last.type === 6 && last.sub === 1; // the preview entry stays last
+    const list = keepLast ? widgetsOut.slice(0, -1).concat(fresh, [last]) : widgetsOut.concat(fresh);
+    return HT37.faceBuilder.build({ dialId: P.tbui.dialId, widgets: list, sprites, fonts, previewSprite: dv.getUint32(B + 0x60, true) });
+  }
+
+  // adding a real widget: on a blank project it is a layer of that project; on a loaded face it is simply added on top of the face as a new layer
   const origAdd = window.addWidget;
   window.addWidget = function (type) {
     const d = HT37.widgets.get(type), M = window.decompiledBinData;
-    if (d && d.hw && !on) {
-      if (!M || /^HT37_/.test(M.fileName || '')) start();
-      else return log('ℹ️ A vendor face is loaded. Real widgets cannot be added to it yet; press "New blank face" in Add Widget Layer to start from scratch.', 'warn');
-    }
+    if (d && d.hw && !on && !M) start();
     return origAdd.apply(this, arguments);
   };
 

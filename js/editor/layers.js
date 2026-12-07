@@ -52,7 +52,7 @@ function addWidget(type) {
   const defaults = _def && _def.defaults;
   if (!defaults) return;
   const jitter = (widgets.length % 5) * 8 - 16;
-  const newW = { id: 'layer_' + Date.now() + '_' + Math.floor(Math.random() * 100), type, name: defaults.name, x: Math.round(screenConfig.width / 2) + jitter, y: Math.round(screenConfig.height / 2) + jitter, scale: 1.0, opacity: 1.0, visible: true, locked: false, color: defaults.color, accent: defaults.accent, text: defaults.text, fwId: defaults.fwId };
+  const newW = { id: 'layer_' + Date.now() + '_' + Math.floor(Math.random() * 100), type, name: defaults.name, x: defaults.pos ? defaults.pos.x : Math.round(screenConfig.width / 2) + jitter, y: defaults.pos ? defaults.pos.y : Math.round(screenConfig.height / 2) + jitter, scale: 1.0, opacity: 1.0, visible: true, locked: false, color: defaults.color, accent: defaults.accent, text: defaults.text, fwId: defaults.fwId };
   if (defaults.opts) newW.opts = JSON.parse(JSON.stringify(defaults.opts)); // per-widget options (real watch widgets)
   widgets.push(newW); selectedWidgetId = newW.id; renderLayerList(); syncInspector();
 }

@@ -146,10 +146,9 @@ async function onPostBindConnected() {
     await new Promise((r) => setTimeout(r, 150));
   }
   // After pairing: put the computer's date and time on the watch, then read the watch's own values (battery, steps, distance, calories)
-  // so every readout in the tool starts from the real watch. Only the time is written; steps, heart rate and weather are never pushed from here.
+  // so every readout in the tool starts from the real watch. Time, date, units and weather are pushed (js/commands/watch-sync.js); steps, heart rate and the other body values are measured by the watch and never written.
   try {
-    if (typeof syncWatchClockQuiet === 'function') { log('🕒 Setting the watch clock from this computer...', 'ok'); await syncWatchClockQuiet('after pairing'); }
-    await new Promise((r) => setTimeout(r, 300));
-    if (window.HT37 && HT37.liveData && typeof HT37.liveData.pullNow === 'function') { log('📥 Reading the watch values (battery, steps, distance, calories)...', 'ok'); await HT37.liveData.pullNow(); }
+    if (window.HT37 && HT37.watchPush) await HT37.watchPush.all('after pairing'); // time, date, units, weather, then reads the watch values
+    else if (typeof syncWatchClockQuiet === 'function') { log('🕒 Setting the watch clock from this computer...', 'ok'); await syncWatchClockQuiet('after pairing'); }
   } catch (e) { log('Post-pairing sync skipped: ' + (e.message || e), 'warn'); }
 }

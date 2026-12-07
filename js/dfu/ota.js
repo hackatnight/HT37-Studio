@@ -198,7 +198,7 @@ document.getElementById('btnFlashWatch').addEventListener('click', async () => {
     const st = otaStatus(r);
     if (st !== 0) throw new Error(`END rejected: ${OTA_ACK_NAMES[st] || st} (0x${st.toString(16)})`);
     log(`✅ OTA complete: ${total.toLocaleString()} B in ${((Date.now() - t0) / 1000).toFixed(1)}s. The watch will verify and apply the face.`, 'ok');
-    setTimeout(() => syncWatchClockQuiet('after flash'), 4000);
+    if (window.HT37 && HT37.watchPush) HT37.watchPush.afterFlash(); else setTimeout(() => syncWatchClockQuiet('after flash'), 4000); // time, date, units, weather (retried until the watch takes them)
   } catch (err) {
     log(`❌ Flash failed: ${err.message || err}`, 'err');
     try { const ab = new Uint8Array(12); ab[0] = OTA.ABORT; await dfuPacketChar.writeValue(ab); } catch (_) { /* best effort */ }

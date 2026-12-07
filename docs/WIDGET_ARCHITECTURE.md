@@ -44,4 +44,19 @@ Every widget type in Add Widget Layer must define `controls` (see js/editor/widg
 Real watch widgets ignore Scale and Opacity (the watch cannot scale or fade them), so those inspector rows are hidden for them.
 TODO: give the preview-only widgets (compass, steps ring, heart rate, battery, date, time ...) the same kind of options and make them real watch widgets one by one.
 
-- Real from-scratch hardware widgets now: `forecast` and `bluetooth` (type 6 sub 0, two-state link icon).
+- Real from-scratch hardware widgets now: `forecast`, `bluetooth` (type 6 sub 0, two-state link icon) and `mscounter` (js/editor/widgets/ms-counter.js: type 7 sub 0 looping number pictures = pseudo-milliseconds; step 50-500 ms, 1-3 digits, optional suffix, font/size/color; measured timing: frame time = (b>>8) x ~50 ms, sub 1 draws nothing).
+
+### compassneedle (js/editor/widgets/compass-needle.js), Nov 2 2026
+Real watch widget: static ring (degrees / N E S W / 8 directions / ticks / none) + ONE needle the watch rotates. Hand sub 10 = north needle (angle 360 - heading), sub 9 = pointer at heading.
+Ring is flattened into the background on a blank face (build ctx {loaded:false} + `drawStatic`), or a type 6/0 picture (two identical frames) on a loaded face / when "Ring storage" = own picture.
+Needle = flag-4 hand sprite made by encodePAHand (max 31 px wide), pivot px,py = ring centre. The older "compass" layer type (rose preview only, no real widget) is unchanged.
+`hw.build(opts, add, ox, oy, ctx)` now receives ctx {loaded} from face-project.js.
+
+### handhour / handminute / handsecond (js/editor/widgets/clock-hands.js), Nov 2 2026
+Three real watch widgets from one factory. Each = ONE type 1 hand (sub 6 / 7 / 8, or ticking seconds subs 2 / 5) drawn by us (encodePAHand). Layer position = pivot, default 180,180 (new `defaults.pos` field in the registry, used by addWidget in layers.js; compassneedle uses it too).
+Styles: baton, arrow, leaf, dagger, thin line, skeleton. Options: length, width (max 29, sprite max 31), tail, color, outline + color, center cap radius + color; seconds also has motion (sweep / tick sub 2 / tick 5). Preview rotates from the real clock.
+
+### Time text widgets (js/editor/widgets/time-text.js), Nov 2 2026
+One card per way the watch shows time, all type 2 number widgets with our own font of glyph pictures (digits 0-9 + colon): timehms 2/48, timehm 2/49, timehmblink 2/51, timehour 2/2, timemin 2/3, timesec 2/4, timesect 2/10, timesecu 2/11, timecolon 2/50, timemincolon 2/27, plus timeampm = picture set 4/6 (AM AM PM PM).
+Options: size, font (any Google font), bold, color, outline + color, letter spacing, alignment (left / center / right = b 0 / 1 / 2; use left for blinking-colon kinds), editor preview 12 or 24 hour (the watch decides on the real thing).
+Hands (clock-hands.js) and the compass needle now have separate length AND width for the north/hand part and the tail/south part (tail up to 180 px).

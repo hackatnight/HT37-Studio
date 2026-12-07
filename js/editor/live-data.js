@@ -132,7 +132,7 @@
       '<button type="button" id="ldNow" class="dock-btn" title="Asks the watch for today\'s steps, distance, calories and the battery level right now." style="height:26px;font-size:11px;width:100%">⟳ Refresh now</button>' +
       '<button type="button" id="ldHr" class="dock-btn" title="Switches the watch\'s heart-rate sensor on for 30 seconds so heart rate, oxygen and blood pressure can reach the editor." style="height:26px;font-size:11px;width:100%">❤ Measure heart rate (30 s)</button></div>' +
       '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px"><select id="ldFmt" title="Clock format to put on the watch" style="height:26px;font-size:11px;min-width:0;background:#111827;color:#e2e8f0;border:1px solid #334155"><option value="12" selected>12-hour (AM/PM)</option><option value="24">24-hour</option></select><select id="ldUnits" title="Units for temperature and distance, in the editor and on the watch" style="height:26px;font-size:11px;min-width:0;background:#111827;color:#e2e8f0;border:1px solid #334155"><option value="F" selected>°F · miles (US)</option><option value="C">°C · km (metric)</option></select></div>' +
-      '<button type="button" id="ldTime" class="dock-btn" title="Sets the watch clock from this computer and sends the chosen 12/24-hour format and units." style="height:26px;font-size:11px;width:100%">🕒 Send time, format &amp; units</button>' +
+      '<button type="button" id="ldTime" class="dock-btn" title="Sets the watch clock from this computer and sends the chosen 12/24-hour format and units." style="height:26px;font-size:11px;width:100%">🕒 Sync watch: time, units &amp; weather</button>' +
       '<label style="display:flex;gap:6px;align-items:center;cursor:pointer" title="Asks the connected watch for steps and battery every 20 seconds. Heart rate is never polled because it turns the sensor light on."><input type="checkbox" id="ldPull" checked> Update steps &amp; battery every 20 s</label>' +
       '<label style="display:flex;gap:6px;align-items:center;cursor:pointer" title="While the clock is running, the date and weekday on the face follow this computer\'s calendar."><input type="checkbox" id="ldDate" checked> Use today\'s real date &amp; weekday</label>';
     body.appendChild(box); card.appendChild(header); card.appendChild(body);
@@ -148,7 +148,7 @@
       if (!connected()) { state.lastMsg = 'watch not connected'; paint(); return; }
       const sel = $('watchTimeUnitSelect'), want = $('ldFmt').value, temp = $('ldUnits').value === 'F' ? 'F' : 'C';
       if (sel) sel.value = want + '_' + temp;
-      try { await applyWatchUnitsAndTime(); window.HT37_watchIs12 = want === '12'; if (typeof window.syncBinWidgetsWithSensors === 'function') window.syncBinWidgetsWithSensors(); state.lastMsg = 'sent time, ' + want + '-hour, °' + temp; } catch (e) { state.lastMsg = 'send failed: ' + e.message; }
+      try { await applyWatchUnitsAndTime(); window.HT37_watchIs12 = want === '12'; if (HT37.watchPush) await HT37.watchPush.all('button'); if (typeof window.syncBinWidgetsWithSensors === 'function') window.syncBinWidgetsWithSensors(); state.lastMsg = 'sent time, ' + want + '-hour, °' + temp; } catch (e) { state.lastMsg = 'send failed: ' + e.message; }
       paint();
     });
     paint(); setInterval(paint, 1000); syncDate();

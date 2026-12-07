@@ -8,7 +8,7 @@
  *   bars (type 5, 11 frames = 0%..100% in 10% steps; each bar is 10 slanted segments, frame k lights k of them):
  *     5/0 battery (top left) - known; 5/1 steps goal (top right) - known; 5/3 calories (bottom right) and 5/2 distance (bottom left) are a GUESS
  *     from vendor faces and are checked on the first flash (the static labels next to each bar are easy to swap in BARS below).
- *   numbers: 2/51 HH:MM with blinking colon, 2/4 seconds, 2/17 MM/DD/YYYY, 3/0 steps, 3/7 kcal, 3/6 distance, 3/8 heart rate, 3/10 SpO2 (unverified),
+ *   numbers: 2/49 HH:MM (steady colon), 2/4 seconds, 2/17 MM/DD/YYYY, 3/0 steps, 3/7 kcal, 3/6 distance, 3/8 heart rate, 3/10 SpO2 (unverified),
  *            3/9 blood pressure (unverified), 3/11 temperature, 3/15 battery %, 3/46 + 3/47 sleep hours / minutes, 3/48 / 3/49 today high / low, 3/61 compass heading (degrees, 0 = north).
  *   sprite sets: 4/0 weekday, 4/6 AM/PM (frames interleaved Chinese/English), 6/2 weather icon (frame = sky code), 6/0 Bluetooth link icon (2 frames).
  *   Everything is 12-hour and Fahrenheit because the watch is set that way; the face just shows what the watch reports.
@@ -165,9 +165,9 @@
         put('7', F[2], 112, sy, C.mg); put('42', F[2], 152, sy, C.mg);
         put('78F', F[2], 255, hy, C.cy); put('64F', F[2], 304, hy, C.cy);
         g.font = F[0].css; g.textAlign = 'center'; const gr = g.createLinearGradient(0, 68, 0, 128); gr.addColorStop(0, '#f2fdff'); gr.addColorStop(1, '#00c8ff'); g.fillStyle = gr; g.fillText('10:09', 168, 100);
-        g.font = F[1].css; g.fillStyle = C.mg; g.textAlign = 'right'; g.fillText('30', 296, 118);
+        g.font = F[1].css; g.fillStyle = C.mg; g.textAlign = 'right'; g.fillText('30', 308, 102);
         g.font = fcss(DATA_FONT, 14, 700); g.fillStyle = C.mg; g.textAlign = 'left'; g.fillText('WED', 114, 56); g.fillStyle = '#b8f3ff'; g.textAlign = 'right'; g.fillText('11/04/2026', 245, 56);
-        g.fillStyle = C.ye; g.textAlign = 'left'; g.fillText('AM', 262, 82); g.fillStyle = C.li; g.textAlign = 'right'; g.fillText('82%', 214, 35);
+        g.fillStyle = C.ye; g.textAlign = 'left'; g.fillText('AM', 262, 68); g.fillStyle = C.li; g.textAlign = 'right'; g.fillText('82%', 214, 35);
         HT37.bluetoothWidget.drawIcon(g, OPT, true, 142, 24); HT37.weatherIcons.draw(g, 2, 30, C.cy, 'line', 165, 258);
         [[0, 0.8], [1, 0.6], [2, 0.5], [3, 0.4]].forEach(([i, f]) => { const bar = BARS[i]; drawBar(g, bar, Math.round(f * SEGS), 'lit'); });
       }
@@ -189,9 +189,9 @@
     widgets.push({ type: 3, sub: 15, x: 214, y: 27, a: 7, b: 2 });                    // battery % (green)
     widgets.push({ type: 4, sub: 0, x: 114, y: 48, a: wk });                          // weekday
     widgets.push({ type: 2, sub: 17, x: 245, y: 48, a: 8, b: 2 });                    // date MM/DD/YYYY
-    widgets.push({ type: 2, sub: 51, x: 168, y: 68, a: 0, b: 1 });                    // HH:MM, blinking colon
-    widgets.push({ type: 4, sub: 6, x: 262, y: 74, a: ap });                          // AM/PM
-    widgets.push({ type: 2, sub: 4, x: 296, y: 96, a: 1, b: 2 });                     // seconds
+    widgets.push({ type: 2, sub: 49, x: 168, y: 68, a: 0, b: 1 });                    // HH:MM, steady colon (2/51 blinks: the colon vanishes, the centered text changes width and the minutes jump sideways)
+    widgets.push({ type: 4, sub: 6, x: 262, y: 60, a: ap });                          // AM/PM
+    widgets.push({ type: 2, sub: 4, x: 308, y: 80, a: 1, b: 2 });                     // seconds
     ROWS.forEach((r) => widgets.push({ type: 3, sub: r.sub, x: COL[r.col].right, y: ROW_Y0 + r.row * ROW_PITCH, a: r.font, b: 2 }));
     const sy = ROW_Y0 + 3 * ROW_PITCH, hy = ROW_Y0 + 4 * ROW_PITCH;
     widgets.push({ type: 3, sub: 46, x: 112, y: sy, a: 2, b: 2 }, { type: 3, sub: 47, x: 152, y: sy, a: 2, b: 2 }); // sleep hours / minutes
@@ -203,6 +203,16 @@
 
   if (HT37.diagFace && HT37.diagFace.addFace) {
     HT37.diagFace.addFace('cyber1', {
+      // the milliseconds counter is NOT baked into this face: it is added as an editable "Milliseconds Counter" layer (font, color, digits ... in the inspector) and written when you Flash / Export
+      afterLoad: () => {
+        try {
+          if (typeof widgets === 'undefined' || widgets.some((w) => w.type === 'mscounter') || !HT37.msCounterWidget) return;
+          addWidget('mscounter'); const w = widgets[widgets.length - 1];
+          w.opts = Object.assign({}, HT37.msCounterWidget.defaults, { font: 'Orbitron', size: 16, color: C.mg, bold: true, digits: 3, step: 50 });
+          const sz = HT37.msCounterWidget.sizeOf(w); w.x = 308 - sz.w / 2; w.y = 106 + sz.h / 2; w.color = C.mg;
+          if (typeof renderLayerList === 'function') renderLayerList(); if (typeof syncInspector === 'function') syncInspector();
+        } catch (e) { if (typeof log === 'function') log('Could not add the milliseconds layer: ' + (e.message || e), 'warn'); }
+      },
       name: 'HT37_Cyberpunk_Face.bin', label: '🟣 Cyberpunk HUD (demo face)', spec: buildSpec,
       prepare: () => Promise.all([HT37.fonts.load(TIME_FONT), HT37.fonts.load(DATA_FONT)]) // fonts must be loaded before the glyphs are drawn
     });

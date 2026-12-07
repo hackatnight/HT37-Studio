@@ -84,11 +84,14 @@ function drawWatchface(targetCtx, width, height, options = {}) {
 }
 
 function drawBackground(c, W, H) {
+  if (HT37.bgAnim && HT37.bgAnim.tickLayers) HT37.bgAnim.tickLayers(); // animated layers (small type 7) pick their current frame
   const cx = W / 2, cy = H / 2;
   if (bgTheme === 'image' && customBgImage) {
-    const ratio = Math.max(W / customBgImage.width, H / customBgImage.height);
-    const nw = customBgImage.width * ratio, nh = customBgImage.height * ratio;
-    c.drawImage(customBgImage, (W - nw) / 2, (H - nh) / 2, nw, nh);
+    const bgSrc = (HT37.bgAnim && HT37.bgAnim.frameFor) ? HT37.bgAnim.frameFor(customBgImage) : customBgImage; // animated .bin background: current frame
+    const ratio = Math.max(W / bgSrc.width, H / bgSrc.height);
+    const nw = bgSrc.width * ratio, nh = bgSrc.height * ratio;
+    c.drawImage(bgSrc, (W - nw) / 2, (H - nh) / 2, nw, nh);
+    if (HT37.bgAnim && HT37.bgAnim.drawOverlays) HT37.bgAnim.drawOverlays(c, customBgImage);
   } else if (bgTheme === 'tactical') {
     const grad = c.createRadialGradient(cx, cy, 10, cx, cy, cx);
     grad.addColorStop(0, '#0e1926'); grad.addColorStop(1, '#04070b');

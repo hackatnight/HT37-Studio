@@ -57,6 +57,7 @@ async function enableDeviceOrientation() {
       sensors.heading = Math.round(h);
       document.getElementById('simHeading').value = sensors.heading;
       document.getElementById('valHeading').textContent = sensors.heading;
+      if (typeof updateLiveSensorReadout === 'function') updateLiveSensorReadout(); // the compass layer AND the face's heading number (3/61) both follow it
     }
   });
   log('Hardware compass / gyroscope bound to live watchface compass widget.', 'ok');
